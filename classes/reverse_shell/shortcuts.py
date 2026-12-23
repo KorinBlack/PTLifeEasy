@@ -195,7 +195,11 @@ def _handle_privesc_enum(session, params: dict, manager: ReverseShellManager) ->
 def _handle_open_channel(session, params: dict, manager: ReverseShellManager) -> dict:
     """Open a parallel reverse shell channel on a new port."""
     new_port = params.get('port', 0)
-    if not new_port or new_port < 1 or new_port > 65535:
+    try:
+        new_port = int(new_port)
+    except (TypeError, ValueError):
+        return {'success': False, 'error': 'Invalid port number'}
+    if new_port < 1 or new_port > 65535:
         return {'success': False, 'error': 'Invalid port number'}
     
     # Start a new listener

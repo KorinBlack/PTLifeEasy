@@ -5,98 +5,171 @@
 {% endblock %}
 
 {% block content %}
-<h1 class="page-title">REVERSE_SHELL_HANDLER // <span class="status-online">ACTIVE</span></h1>
+<div class="rs-page">
 
-<div class="rs-dashboard">
-    
-    <!-- ═══ LEFT PANEL: Listeners + Payload Generator ═══ -->
-    <div class="rs-panel rs-listeners">
-        <div class="rs-panel-header">
-            LISTENERS
-            <span class="badge" id="listener-count">0</span>
+    <header class="rs-topbar">
+        <div class="rs-topbar-title">
+            <h1 class="page-title rs-title">REVERSE_SHELL_HANDLER</h1>
+            <span class="rs-state" id="rs-state" data-state="idle" role="status" aria-live="polite">IDLE</span>
         </div>
-        <div id="listeners-list">
-            <div style="color:#888;font-family:var(--font-mono);font-size:0.75rem;">No active listeners</div>
+        <div class="rs-topbar-meta">
+            <span class="rs-ip">LHOST <strong id="local-ip">—</strong></span>
+            <button type="button" class="rs-btn rs-btn-danger" id="btn-stop-all" disabled>STOP ALL</button>
+            <a href="{{ url_for('index') }}" class="rs-btn rs-btn-link">&larr; MODULES</a>
         </div>
-        <div class="listener-controls">
-            <input type="number" id="new-port" placeholder="Port (e.g. 4444)" min="1" max="65535">
-            <button class="btn-sm success" onclick="startListener()">START</button>
+    </header>
+
+    <div class="rs-dashboard">
+
+        <!-- ═══ Left column: Listeners + Payload Generator ═══ -->
+        <div class="rs-side">
+
+            <section class="rs-panel rs-listeners" aria-labelledby="listeners-heading">
+                <div class="rs-panel-header">
+                    <h2 class="rs-panel-title" id="listeners-heading">LISTENERS</h2>
+                    <span class="rs-count" id="listener-count" aria-label="0 active listeners">0</span>
+                </div>
+                <div class="rs-scroll rs-listeners-list" id="listeners-list">
+                    <p class="rs-empty">No active listeners.<br>Start one on a port below.</p>
+                </div>
+                <form class="rs-inline-form" id="listener-form" novalidate>
+                    <label class="rs-sr" for="new-port">Port to listen on</label>
+                    <input type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+                           name="port" id="new-port" placeholder="Port — e.g. 4444"
+                           aria-describedby="listener-error">
+                    <button type="submit" class="rs-btn rs-btn-primary" id="btn-start-listener">START</button>
+                </form>
+                <p class="rs-form-error" id="listener-error" role="alert"></p>
+            </section>
+
+            <section class="rs-panel rs-payloads" aria-labelledby="payload-heading">
+                <div class="rs-panel-header">
+                    <h2 class="rs-panel-title" id="payload-heading">PAYLOAD GENERATOR</h2>
+                </div>
+                <form class="rs-payload-form" id="payload-form" novalidate>
+                    <div class="rs-field">
+                        <label for="payload-host">LHOST</label>
+                        <input type="text" id="payload-host" name="host" autocomplete="off"
+                               spellcheck="false" placeholder="192.168.0.10" aria-describedby="payload-error">
+                    </div>
+                    <div class="rs-field rs-field-port">
+                        <label for="payload-port">LPORT</label>
+                        <input type="text" inputmode="numeric" id="payload-port" name="port" autocomplete="off"
+                               spellcheck="false" placeholder="4444" value="4444" aria-describedby="payload-error">
+                    </div>
+                    <button type="submit" class="rs-btn rs-btn-primary rs-btn-wide" id="btn-generate">GENERATE</button>
+                </form>
+                <p class="rs-form-error" id="payload-error" role="alert"></p>
+                <div class="rs-scroll rs-payload-list" id="payload-list">
+                    <p class="rs-empty">Set LHOST and LPORT, then press Generate.</p>
+                </div>
+            </section>
+
         </div>
-        <div style="margin-top:6px;font-family:var(--font-mono);font-size:0.7rem;color:#888;">
-            Local IP: <span id="local-ip" style="color:var(--neon-cyan);">---</span>
-        </div>
-        
-        <!-- Payload Generator (bottom of left panel) -->
-        <div class="payload-section">
-            <div class="rs-panel-header">PAYLOAD GENERATOR</div>
-            <div class="payload-row">
-                <input type="text" id="payload-host" placeholder="LHOST" value="">
-                <input type="number" id="payload-port" placeholder="LPORT" value="4444" min="1" max="65535">
+
+        <!-- ═══ Center: Terminal ═══ -->
+        <section class="rs-panel rs-terminal" aria-labelledby="terminal-heading">
+            <div class="rs-panel-header">
+                <div class="rs-terminal-heading">
+                    <h2 class="rs-panel-title" id="terminal-heading">TERMINAL</h2>
+                    <span class="rs-session-label" id="active-session-label">no session</span>
+                </div>
+                <div class="rs-panel-actions">
+                    <button type="button" class="rs-btn" id="btn-clear-terminal">CLEAR</button>
+                    <button type="button" class="rs-btn rs-btn-danger" id="btn-close-session" disabled>CLOSE</button>
+                </div>
             </div>
-            <button class="btn-sm" onclick="generatePayloads()" style="width:100%;margin-bottom:8px;">GENERATE</button>
-            <div class="payload-list" id="payload-list">
-                <div style="color:#888;font-family:var(--font-mono);font-size:0.7rem;">Set LHOST/LPORT and click GENERATE</div>
+
+            <div class="rs-tabs" id="session-tabs" role="tablist" aria-label="Reverse shell sessions"></div>
+
+            <div class="rs-terminal-output" id="terminal-output" role="log" aria-live="polite" translate="no" tabindex="0">
+                <div class="rs-terminal-empty" id="terminal-empty">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                         stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="4 17 10 11 4 5"></polyline>
+                        <line x1="12" y1="19" x2="20" y2="19"></line>
+                    </svg>
+                    <p class="rs-terminal-empty-title">No session selected</p>
+                    <p class="rs-terminal-empty-hint">Start a listener, wait for a connection, then pick the session tab above.</p>
+                </div>
             </div>
-        </div>
+
+            <form class="rs-terminal-form" id="terminal-form">
+                <label class="rs-sr" for="terminal-input">Command</label>
+                <span class="rs-prompt" aria-hidden="true">$</span>
+                <input type="text" id="terminal-input" name="command" autocomplete="off"
+                       autocapitalize="off" spellcheck="false" placeholder="Type a command and press Enter…" disabled>
+                <button type="submit" class="rs-btn rs-btn-primary" id="btn-send" disabled>SEND</button>
+            </form>
+        </section>
+
+        <!-- ═══ Right: Shortcuts ═══ -->
+        <aside class="rs-panel rs-shortcuts" aria-labelledby="shortcuts-heading">
+            <div class="rs-panel-header">
+                <h2 class="rs-panel-title" id="shortcuts-heading">SHORTCUTS</h2>
+                <span class="rs-panel-note" id="shortcuts-note">no session</span>
+            </div>
+            <div class="rs-scroll rs-shortcuts-list" id="shortcuts-list">
+                <p class="rs-empty">Loading shortcuts…</p>
+            </div>
+        </aside>
+
     </div>
-    
-    <!-- ═══ CENTER: Terminal ═══ -->
-    <div class="rs-panel rs-terminal">
-        <div class="rs-panel-header">
-            <span>TERMINAL <span id="active-session-label" style="color:#888;">- No session selected</span></span>
-            <span>
-                <button class="btn-sm" onclick="clearTerminal()" style="margin-right:4px;">CLEAR</button>
-                <button class="btn-sm danger" onclick="closeActiveSession()">CLOSE</button>
-            </span>
-        </div>
-        <div class="session-tabs" id="session-tabs"></div>
-        <div class="terminal-output" id="terminal-output">
-            <div class="terminal-placeholder">
-                [*] Waiting for connections...<br>
-                Start a listener and select a session to begin.
+</div>
+
+<!-- ═══ Payload detail dialog ═══ -->
+<div class="rs-modal-overlay" id="payload-modal" hidden>
+    <div class="rs-modal" role="dialog" aria-modal="true" aria-labelledby="payload-modal-title" aria-describedby="payload-modal-meta" tabindex="-1">
+        <header class="rs-modal-header">
+            <div>
+                <h3 id="payload-modal-title">PAYLOAD</h3>
+                <p class="rs-modal-meta" id="payload-modal-meta"></p>
             </div>
-        </div>
-        <div class="terminal-input-row">
-            <input type="text" id="terminal-input" placeholder="Type command and press Enter..." 
-                   onkeydown="if(event.key==='Enter')sendCommand()" disabled>
-            <button class="btn-sm" onclick="sendCommand()" id="send-btn" disabled>SEND</button>
-        </div>
-    </div>
-    
-    <!-- ═══ RIGHT PANEL: Shortcuts ═══ -->
-    <div class="rs-panel rs-shortcuts">
-        <div class="rs-panel-header">SHORTCUTS</div>
-        <div id="shortcuts-list">
-            <div style="color:#888;font-family:var(--font-mono);font-size:0.7rem;">Loading shortcuts...</div>
+            <button type="button" class="rs-icon-btn" id="btn-payload-modal-close" aria-label="Close payload dialog">&times;</button>
+        </header>
+        <pre class="rs-code" id="payload-modal-code" translate="no" tabindex="0"></pre>
+        <p class="rs-modal-usage" id="payload-modal-usage"></p>
+        <div class="rs-modal-actions">
+            <button type="button" class="rs-btn" id="btn-copy-payload">COPY</button>
+            <button type="button" class="rs-btn" id="btn-download-payload">DOWNLOAD</button>
         </div>
     </div>
 </div>
 
-<!-- ═══ Payload Detail Modal ═══ -->
-<div class="rs-modal-overlay" id="payload-modal">
-    <div class="rs-modal">
-        <h3 id="payload-modal-title">PAYLOAD</h3>
-        <pre id="payload-modal-code"></pre>
-        <div style="color:#888;font-family:var(--font-mono);font-size:0.7rem;margin-top:4px;" id="payload-modal-usage"></div>
-        <div class="modal-actions">
-            <button class="btn-sm" onclick="copyPayload()">COPY</button>
-            <button class="btn-sm" onclick="downloadPayload()">DOWNLOAD</button>
-            <button class="btn-sm danger" onclick="closePayloadModal()">CLOSE</button>
+<!-- ═══ Shortcut params dialog ═══ -->
+<div class="rs-modal-overlay" id="shortcut-modal" hidden>
+    <div class="rs-modal rs-modal-sm" role="dialog" aria-modal="true" aria-labelledby="shortcut-modal-title" aria-describedby="shortcut-modal-desc" tabindex="-1">
+        <header class="rs-modal-header">
+            <div>
+                <h3 id="shortcut-modal-title">SHORTCUT</h3>
+                <p class="rs-modal-meta" id="shortcut-modal-desc"></p>
+            </div>
+            <button type="button" class="rs-icon-btn" id="btn-shortcut-modal-close" aria-label="Close shortcut dialog">&times;</button>
+        </header>
+        <form id="shortcut-form" novalidate>
+            <div id="shortcut-modal-params"></div>
+            <p class="rs-form-error" id="shortcut-error" role="alert"></p>
+            <div class="rs-modal-actions">
+                <button type="button" class="rs-btn" id="btn-shortcut-cancel">CANCEL</button>
+                <button type="submit" class="rs-btn rs-btn-primary" id="btn-shortcut-run">RUN</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ═══ Confirm dialog ═══ -->
+<div class="rs-modal-overlay" id="confirm-modal" hidden>
+    <div class="rs-modal rs-modal-xs" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc" tabindex="-1">
+        <h3 id="confirm-title">CONFIRM</h3>
+        <p class="rs-modal-text" id="confirm-desc"></p>
+        <div class="rs-modal-actions">
+            <button type="button" class="rs-btn" id="btn-confirm-cancel">CANCEL</button>
+            <button type="button" class="rs-btn rs-btn-danger" id="btn-confirm-ok">CONFIRM</button>
         </div>
     </div>
 </div>
 
-<!-- ═══ Shortcut Params Modal ═══ -->
-<div class="rs-modal-overlay" id="shortcut-modal">
-    <div class="rs-modal">
-        <h3 id="shortcut-modal-title">SHORTCUT</h3>
-        <div id="shortcut-modal-params"></div>
-        <div class="modal-actions">
-            <button class="btn-sm success" onclick="executeShortcutWithParams()">EXECUTE</button>
-            <button class="btn-sm danger" onclick="closeShortcutModal()">CANCEL</button>
-        </div>
-    </div>
-</div>
+<div class="rs-toasts" id="rs-toasts" role="status" aria-live="polite"></div>
 {% endblock %}
 
 {% block scripts %}

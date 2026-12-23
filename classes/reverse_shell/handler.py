@@ -256,8 +256,8 @@ class ReverseShellManager:
         } for port, listener in self.listeners.items()]
     
     def get_all_sessions(self) -> list:
-        """Get all active sessions."""
-        return [s.to_dict() for s in self.sessions.values() if s.active]
+        """Get all sessions, including disconnected ones still kept for review."""
+        return [s.to_dict() for s in self.sessions.values()]
     
     def get_local_ip(self) -> str:
         """Get the local IP address."""
